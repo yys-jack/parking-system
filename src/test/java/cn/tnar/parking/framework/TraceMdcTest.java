@@ -41,6 +41,23 @@ class TraceMdcTest {
     }
 
     @Test
+    @DisplayName("newTraceId(messageId) 生成 消息ID-随机段 格式的 traceId")
+    void newTraceId_withMessageId() {
+        String traceId = TraceMdc.newTraceId(100);
+        assertThat(traceId).matches("100-[0-9a-f]{8}");
+    }
+
+    @Test
+    @DisplayName("同一消息 ID 多次生成，随机段不重复")
+    void newTraceId_withMessageId_unique() {
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 1000; i++) {
+            seen.add(TraceMdc.newTraceId(100));
+        }
+        assertThat(seen).hasSize(1000);
+    }
+
+    @Test
     @DisplayName("applyMdc 将 Context 中的 traceId 写入 MDC")
     void applyMdc_putsTraceId() {
         ContextView context = Context.of(TraceMdc.KEY, "abc12345");

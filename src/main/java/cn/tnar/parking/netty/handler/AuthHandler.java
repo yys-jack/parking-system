@@ -60,8 +60,8 @@ public class AuthHandler extends SimpleChannelInboundHandler<Transmission> {
         String serial = authenticate.getSerial();
         long authStart = System.nanoTime();
 
-        // ========== 请求级 traceId：EventLoop 入口段 ==========
-        String traceId = TraceMdc.newTraceId();
+        // ========== 请求级 traceId：EventLoop 入口段，携带客户端消息 ID ==========
+        String traceId = TraceMdc.newTraceId(msg.getID());
         MDC.put(TraceMdc.KEY, traceId);
         try {
             // 优化：单次查询同时完成验证和获取 authInfo，避免 N+1 查询

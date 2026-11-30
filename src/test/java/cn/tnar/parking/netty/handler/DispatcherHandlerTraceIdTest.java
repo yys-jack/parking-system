@@ -112,7 +112,7 @@ class DispatcherHandlerTraceIdTest {
     }
 
     @Test
-    @DisplayName("Handler 业务执行段 MDC 携带 8 位十六进制 traceId")
+    @DisplayName("Handler 业务执行段 MDC 携带 消息ID-随机段 格式的 traceId")
     void handlerExecution_shouldSeeTraceIdInMdc() {
         AtomicReference<String> captured = new AtomicReference<>();
         when(handlerRegistry.getHandler(Transmission.MessageType.TYPE_SPACE))
@@ -124,7 +124,10 @@ class DispatcherHandlerTraceIdTest {
         assertNotNull(response, "同步执行后应已产生响应");
         assertEquals(Transmission.MessageType.TYPE_RESPOND, response.getType());
         assertNotNull(captured.get(), "doHandle 执行期间 MDC 中应有 traceId");
-        assertTrue(captured.get().matches("[0-9a-f]{8}"), "traceId 应为 8 位小写十六进制: " + captured.get());
+        // traceId = 消息ID + "-" + 8位随机十六进制，与请求消息 ID 对应
+        assertEquals("100-", captured.get().substring(0, 4),
+            "traceId 应以客户端消息 ID 开头: " + captured.get());
+        assertTrue(captured.get().matches("100-[0-9a-f]{8}"), "traceId 格式: " + captured.get());
     }
 
     @Test
@@ -181,9 +184,11 @@ class DispatcherHandlerTraceIdTest {
             probeChannel.writeInbound(spaceMessage(200));
             assertNotNull(probeChannel.readOutbound());
 
-            assertNotNull(handlerTrace.get(), "业务段应有 traceId");
-            assertNotNull(writeBackTrace.get(), "写回段应有 traceId");
-            assertEquals(handlerTrace.get(), writeBackTrace.get(), "写回段与业务段 traceId 应一致");
+        assertNotNull(handlerTrace.get(), "业务段应有 traceId");
+        assertNotNull(writeBackTrace.get(), "写回段应有 traceId");
+        assertEquals(handlerTrace.get(), writeBackTrace.get(), "写回段与业务段 traceId 应一致");
+        assertEquals("200-", handlerTrace.get().substring(0, 4),
+            "traceId 应以本笔消息 ID 开头: " + handlerTrace.get());
         } finally {
             probeChannel.close();
         }
