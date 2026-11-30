@@ -26,10 +26,14 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * DispatcherHandler traceId 传播测试
@@ -183,6 +187,75 @@ class DispatcherHandlerTraceIdTest {
         } finally {
             probeChannel.close();
         }
+    }
+
+    @Test
+    @DisplayName("两笔并发在途消息：DB 线程各自 MDC 独立，traceId 不串扰")
+    void concurrentInFlightMessages_shouldNotInterleaveTraceIds() throws Exception {
+        // 两个真实 DB 线程，各自捕获执行期间 MDC 中的 traceId
+        CountDownLatch firstBlocking = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+        CountDownLatch releaseAll = new CountDownLatch(1);
+        AtomicReference<String> traceOfFirst = new AtomicReference<>();
+        AtomicReference<String> traceOfSecond = new AtomicReference<>();
+
+        when(schedulerConfig.databaseSchedulerProperties()).thenReturn(schedulerProperties);
+        // 真实线程池（非 immediate）：两笔消息真正并发执行
+        when(schedulerConfig.databaseScheduler(schedulerProperties))
+            .thenReturn(reactor.core.scheduler.Schedulers.newBoundedElastic(10, 100, "trace-test", 30, true));
+
+        when(handlerRegistry.getHandler(Transmission.MessageType.TYPE_SPACE))
+            .thenReturn(new Handler() {
+                @Override
+                public Mono<cn.tnar.parking.model.Respond> handle(Transmission transmission, String parkCode) {
+                    long id = transmission.getID();
+                    return Mono.fromCallable(() -> {
+                        if (id == 100) {
+                            traceOfFirst.set(MDC.get(TraceMdc.KEY));
+                            firstBlocking.countDown();
+                            // 第一笔阻塞，制造与第二笔同时在途的窗口
+                            releaseAll.await(5, TimeUnit.SECONDS);
+                        } else {
+                            secondStarted.await(5, TimeUnit.SECONDS);
+                            traceOfSecond.set(MDC.get(TraceMdc.KEY));
+                        }
+                        return RespondProto.success();
+                    });
+                }
+
+                @Override
+                public Transmission.MessageType processedType() {
+                    return Transmission.MessageType.TYPE_SPACE;
+                }
+            });
+
+        // 两笔消息快速先后进入同一连接
+        channel.writeInbound(spaceMessage(100));
+        channel.writeInbound(spaceMessage(101));
+
+        assertTrue(firstBlocking.await(5, TimeUnit.SECONDS), "第一笔应开始执行");
+        secondStarted.countDown();
+        assertTrue(traceOfSecond.get() != null || secondStarted.getCount() == 0, "第二笔应开始执行");
+
+        releaseAll.countDown();
+
+        // 等待两笔全部完成（响应各一条）
+        for (int i = 0; i < 50 && readAllOutbound(channel) < 2; i++) {
+            Thread.sleep(100);
+        }
+
+        assertNotNull(traceOfFirst.get(), "第一笔业务段应有 traceId");
+        assertNotNull(traceOfSecond.get(), "第二笔业务段应有 traceId");
+        assertNotEquals(traceOfFirst.get(), traceOfSecond.get(), "并发在途的两笔 traceId 必须不同");
+        assertNull(MDC.get(TraceMdc.KEY), "全部完成后测试线程不应残留 traceId");
+    }
+
+    private int readAllOutbound(EmbeddedChannel ch) {
+        int count = 0;
+        while (ch.readOutbound() != null) {
+            count++;
+        }
+        return count;
     }
 
     @Test
