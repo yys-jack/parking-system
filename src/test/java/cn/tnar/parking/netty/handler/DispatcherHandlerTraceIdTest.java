@@ -124,10 +124,9 @@ class DispatcherHandlerTraceIdTest {
         assertNotNull(response, "同步执行后应已产生响应");
         assertEquals(Transmission.MessageType.TYPE_RESPOND, response.getType());
         assertNotNull(captured.get(), "doHandle 执行期间 MDC 中应有 traceId");
-        // traceId = 消息ID + "-" + 8位随机十六进制，与请求消息 ID 对应
-        assertEquals("100-", captured.get().substring(0, 4),
-            "traceId 应以客户端消息 ID 开头: " + captured.get());
-        assertTrue(captured.get().matches("100-[0-9a-f]{8}"), "traceId 格式: " + captured.get());
+        // traceId = parkCode + "-" + 消息ID + "-" + 8位随机十六进制，与本笔请求对应
+        assertTrue(captured.get().matches("TEST-PARK-001-100-[0-9a-f]{8}"),
+            "traceId 格式应为 parkCode-消息ID-随机段: " + captured.get());
     }
 
     @Test
@@ -187,8 +186,8 @@ class DispatcherHandlerTraceIdTest {
         assertNotNull(handlerTrace.get(), "业务段应有 traceId");
         assertNotNull(writeBackTrace.get(), "写回段应有 traceId");
         assertEquals(handlerTrace.get(), writeBackTrace.get(), "写回段与业务段 traceId 应一致");
-        assertEquals("200-", handlerTrace.get().substring(0, 4),
-            "traceId 应以本笔消息 ID 开头: " + handlerTrace.get());
+        assertTrue(handlerTrace.get().startsWith("TEST-PARK-001-200-"),
+            "traceId 应以 parkCode + 本笔消息 ID 开头: " + handlerTrace.get());
         } finally {
             probeChannel.close();
         }

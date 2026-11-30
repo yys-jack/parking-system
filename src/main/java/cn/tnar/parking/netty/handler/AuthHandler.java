@@ -60,8 +60,9 @@ public class AuthHandler extends SimpleChannelInboundHandler<Transmission> {
         String serial = authenticate.getSerial();
         long authStart = System.nanoTime();
 
-        // ========== 请求级 traceId：EventLoop 入口段，携带客户端消息 ID ==========
-        String traceId = TraceMdc.newTraceId(msg.getID());
+        // ========== 请求级 traceId：EventLoop 入口段，携带 serial + 客户端消息 ID ==========
+        // 认证阶段尚无 parkCode（认证成功后才获得），以客户端 serial 为检索前缀
+        String traceId = TraceMdc.newTraceId(serial, msg.getID());
         MDC.put(TraceMdc.KEY, traceId);
         try {
             // 优化：单次查询同时完成验证和获取 authInfo，避免 N+1 查询

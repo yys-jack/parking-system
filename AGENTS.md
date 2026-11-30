@@ -69,7 +69,7 @@ public class SpaceHandler extends AbstractHandler {
 - **线程规则（关键）**：Netty EventLoop 线程严禁阻塞。阻塞操作（JDBC、外部 API）必须 `subscribeOn(databaseScheduler)` 卸载到专用线程池（`config/SchedulerConfig`：database/external/cpu 三级隔离，可配超时）；响应写回必须回到 EventLoop（`ctx.executor().execute()`）。队列满时返回 `CODE_BUSY` 过载保护。
 - **Repository 模式**：`repository/auth/` 接口 + in-memory / redis / jdbc 三实现，按 `auth.storage.type` 条件加载（`@ConditionalOnProperty`）。
 - **幂等性**：同一 TCP 连接内按 `(parkCode, messageId)` 10 秒滑动窗口去重（`framework/IdempotencyGuard`），重复返回 `CODE_DUPLICATE`，每 1 秒清理过期记录。
-- **请求级 traceId**：每笔消息在入口生成 `<消息ID>-<8位随机>` 格式的 traceId（`framework/TraceMdc`），贯穿 MSG_IN → Handler 业务段（DB 线程池）→ MSG_OUT 日志。传播模式：`Mono.defer` 置于 `subscribeOn` 上游落 MDC（deferContextual/doOnSubscribe 均会在切线程时失效）；写回回调用 `withTraceId` 包裹。排查时按客户端已知消息 ID 直接检索日志。
+- **请求级 traceId**：每笔消息在入口生成 `<parkCode>-<消息ID>-<8位随机>` 格式的 traceId（`framework/TraceMdc`；认证阶段尚无 parkCode，以 serial 作前缀），贯穿 MSG_IN → Handler 业务段（DB 线程池）→ MSG_OUT 日志。传播模式：`Mono.defer` 置于 `subscribeOn` 上游落 MDC（deferContextual/doOnSubscribe 均会在切线程时失效）；写回回调用 `withTraceId` 包裹。排查时按 parkCode + 客户端已知消息 ID 直接检索日志。
 
 ## 代码规范（checkstyle.xml 强制）
 

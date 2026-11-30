@@ -41,18 +41,25 @@ class TraceMdcTest {
     }
 
     @Test
-    @DisplayName("newTraceId(messageId) 生成 消息ID-随机段 格式的 traceId")
-    void newTraceId_withMessageId() {
-        String traceId = TraceMdc.newTraceId(100);
-        assertThat(traceId).matches("100-[0-9a-f]{8}");
+    @DisplayName("newTraceId(parkCode, messageId) 生成 parkCode-消息ID-随机段 格式的 traceId")
+    void newTraceId_withParkCodeAndMessageId() {
+        String traceId = TraceMdc.newTraceId("PARK001", 100);
+        assertThat(traceId).matches("PARK001-100-[0-9a-f]{8}");
     }
 
     @Test
-    @DisplayName("同一消息 ID 多次生成，随机段不重复")
-    void newTraceId_withMessageId_unique() {
+    @DisplayName("parkCode 为 null 或空时使用 nopark 占位")
+    void newTraceId_withNullParkCode() {
+        assertThat(TraceMdc.newTraceId(null, 100)).matches("nopark-100-[0-9a-f]{8}");
+        assertThat(TraceMdc.newTraceId("", 100)).matches("nopark-100-[0-9a-f]{8}");
+    }
+
+    @Test
+    @DisplayName("同一 parkCode + 消息 ID 多次生成，随机段不重复")
+    void newTraceId_withParkCodeAndMessageId_unique() {
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < 1000; i++) {
-            seen.add(TraceMdc.newTraceId(100));
+            seen.add(TraceMdc.newTraceId("PARK001", 100));
         }
         assertThat(seen).hasSize(1000);
     }

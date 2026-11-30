@@ -52,8 +52,8 @@ public class DispatcherHandler extends SimpleChannelInboundHandler<Transmission>
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Transmission msg) throws Exception {
         String parkCode = ctx.channel().attr(ChannelMaintainer.PARK_CODE_ATTR).get();
-        // ========== 请求级 traceId：EventLoop 入口段，携带客户端消息 ID ==========
-        String traceId = TraceMdc.newTraceId(msg.getID());
+        // ========== 请求级 traceId：EventLoop 入口段，携带 parkCode + 客户端消息 ID ==========
+        String traceId = TraceMdc.newTraceId(parkCode, msg.getID());
         MDC.put(TraceMdc.KEY, traceId);
         try {
             dispatchMessage(ctx, msg, parkCode, traceId);

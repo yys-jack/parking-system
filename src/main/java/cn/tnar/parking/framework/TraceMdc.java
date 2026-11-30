@@ -31,13 +31,16 @@ public final class TraceMdc {
     }
 
     /**
-     * 生成携带客户端消息 ID 的 traceId，格式 {@code <消息ID>-<8位随机>}，如 {@code 100-a3f9c2e1}
+     * 生成携带停车场编码与客户端消息 ID 的 traceId，
+     * 格式 {@code <parkCode>-<消息ID>-<8位随机>}，如 {@code PARK001-100-a3f9c2e1}
      *
-     * <p>消息 ID 直接来自 Transmission.ID，排查时可按客户端已知的消息 ID 检索；
-     * 随机后缀保证跨停车场/跨窗口重用消息 ID 时 traceId 仍全局唯一。</p>
+     * <p>parkCode 与消息 ID 均为排查时的已知信息：跨多停车场检索时可先按 parkCode 缩小范围，
+     * 单停车场内再按客户端已知的消息 ID 定位；随机后缀保证同一停车场在幂等窗口外
+     * 重用消息 ID 时 traceId 仍唯一。</p>
      */
-    public static String newTraceId(long messageId) {
-        return messageId + "-" + newTraceId();
+    public static String newTraceId(String parkCode, long messageId) {
+        String prefix = (parkCode == null || parkCode.isEmpty() ? "nopark" : parkCode) + "-" + messageId;
+        return prefix + "-" + newTraceId();
     }
 
     /**
