@@ -461,8 +461,6 @@ enum RespondCode {
 }
 ```
 
-详细设计：[线程池过载保护设计](docs/superpowers/specs/2026-04-07-threadpool-overload-protection-design.md)
-
 ### 消息处理流程
 
 ```mermaid
