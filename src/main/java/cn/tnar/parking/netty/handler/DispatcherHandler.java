@@ -3,6 +3,7 @@ package cn.tnar.parking.netty.handler;
 import cn.tnar.parking.aspect.MetricsAspect;
 import cn.tnar.parking.config.SchedulerConfig;
 import cn.tnar.parking.framework.IdempotencyGuard;
+import cn.tnar.parking.framework.TraceMdc;
 import cn.tnar.parking.model.Respond;
 import cn.tnar.parking.model.RespondProto;
 import cn.tnar.parking.model.Transmission;
@@ -14,6 +15,7 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
@@ -50,6 +52,17 @@ public class DispatcherHandler extends SimpleChannelInboundHandler<Transmission>
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Transmission msg) throws Exception {
         String parkCode = ctx.channel().attr(ChannelMaintainer.PARK_CODE_ATTR).get();
+        // ========== 请求级 traceId：EventLoop 入口段 ==========
+        String traceId = TraceMdc.newTraceId();
+        MDC.put(TraceMdc.KEY, traceId);
+        try {
+            dispatchMessage(ctx, msg, parkCode, traceId);
+        } finally {
+            MDC.remove(TraceMdc.KEY);
+        }
+    }
+
+    private void dispatchMessage(ChannelHandlerContext ctx, Transmission msg, String parkCode, String traceId) {
         log.debug("[MSG_IN] parkCode={}, type={}, id={}", parkCode, msg.getType(), msg.getID());
 
         // ========== 幂等性检查 ==========
@@ -82,17 +95,23 @@ public class DispatcherHandler extends SimpleChannelInboundHandler<Transmission>
             }
 
             log.debug("[SCHEDULER] 开始在 databaseScheduler 执行 doHandle, parkCode={}, type={}", parkCode, msg.getType());
-            responseMono
-                .timeout(Duration.ofSeconds(TIMEOUT_SECONDS),
-                    Mono.just(RespondProto.failure("处理超时")))
-                .doOnSubscribe(sub -> log.debug("[SCHEDULER] doHandle 开始执行，thread={}", Thread.currentThread().getName()))
+            // traceId 穿透线程切换：Mono.defer 位于 subscribeOn 上游，其 lambda 被
+            // subscribeOn 推迟到 databaseScheduler worker 线程执行，先落 MDC 再订阅上游，
+            // 恰好覆盖 Handler 业务执行段（fromCallable 同步执行）；doFinally 在信号
+            // 结束线程上清理；EventLoop 写回段由 subscribe 回调内 withTraceId 包裹
+            Mono.defer(() -> {
+                    MDC.put(TraceMdc.KEY, traceId);
+                    return responseMono
+                        .timeout(Duration.ofSeconds(TIMEOUT_SECONDS),
+                            Mono.just(RespondProto.failure("处理超时")))
+                        .doOnNext(r -> log.debug("[SCHEDULER] doHandle 执行完成，thread={}", Thread.currentThread().getName()));
+                })
+                .doFinally(sig -> MDC.remove(TraceMdc.KEY))
                 .subscribeOn(databaseScheduler)
-                .publishOn(Schedulers.immediate())
-                .doOnNext(r -> log.debug("[SCHEDULER] doHandle 执行完成，thread={}", Thread.currentThread().getName()))
                 .subscribe(
                     respond -> {
                         // 切换回 EventLoop 线程执行写操作，确保经过编码器
-                        ctx.executor().execute(() -> {
+                        ctx.executor().execute(() -> TraceMdc.withTraceId(traceId, () -> {
                             if (ctx.channel().isActive()) {
                                 // 使用 channel().writeAndFlush() 而不是 ctx.writeAndFlush()，
                                 // 确保从管道头部开始传递，经过所有编码器
@@ -105,9 +124,9 @@ public class DispatcherHandler extends SimpleChannelInboundHandler<Transmission>
                                 log.debug("[MSG_OUT] parkCode={}, type={}, id={}, code={}",
                                     parkCode, response.getType(), response.getID(), respond.getCode());
                             }
-                        });
+                        }));
                     },
-                    error -> {
+                    error -> TraceMdc.withTraceId(traceId, () -> {
                         log.error("[ERROR] 处理消息失败，parkCode={}, type={}, id={}, error={}",
                             parkCode, msg.getType(), msg.getID(), error.getMessage());
 
@@ -123,7 +142,7 @@ public class DispatcherHandler extends SimpleChannelInboundHandler<Transmission>
                             log.debug("[MSG_OUT] parkCode={}, type={}, id={}, code={} (error response)",
                                 parkCode, errorResponse.getType(), errorResponse.getID(), errorRespond.getCode());
                         }
-                    }
+                    })
                 );
         }
     }

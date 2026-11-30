@@ -9,6 +9,8 @@ netty:
     backlog: 128
 
 logging:
+  pattern:
+    level: "%5p [traceId=%X{traceId:-}]"
   level:
     cn.tnar.parking: INFO
     io.netty: WARN

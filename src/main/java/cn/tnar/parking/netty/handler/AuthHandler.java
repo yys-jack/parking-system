@@ -1,6 +1,7 @@
 package cn.tnar.parking.netty.handler;
 
 import cn.tnar.parking.aspect.MetricsAspect;
+import cn.tnar.parking.framework.TraceMdc;
 import cn.tnar.parking.model.Authenticate;
 import cn.tnar.parking.model.Respond;
 import cn.tnar.parking.model.RespondProto;
@@ -15,6 +16,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.SimpleChannelInboundHandler;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -58,22 +60,33 @@ public class AuthHandler extends SimpleChannelInboundHandler<Transmission> {
         String serial = authenticate.getSerial();
         long authStart = System.nanoTime();
 
-        // 优化：单次查询同时完成验证和获取 authInfo，避免 N+1 查询
-        authRepository.findBySerial(serial)
-                .switchIfEmpty(Mono.error(new RuntimeException("serial not found")))
-                .flatMap(authInfo -> {
-                    // 复用查询结果进行验证，避免第二次数据库查询
-                    if (!authInfo.getSecret().equals(secret)) {
-                        return Mono.error(new RuntimeException("invalid credentials"));
-                    }
-                    return Mono.just(authInfo);
-                })
-                .doOnNext(authInfo -> completeAuthentication(ctx, msg, authInfo, authStart, serial))
-                .onErrorResume(error -> {
-                    handleAuthError(ctx, error, authStart, serial);
-                    return Mono.empty();
-                })
-                .subscribe();
+        // ========== 请求级 traceId：EventLoop 入口段 ==========
+        String traceId = TraceMdc.newTraceId();
+        MDC.put(TraceMdc.KEY, traceId);
+        try {
+            // 优化：单次查询同时完成验证和获取 authInfo，避免 N+1 查询
+            authRepository.findBySerial(serial)
+                    .switchIfEmpty(Mono.error(new RuntimeException("serial not found")))
+                    .flatMap(authInfo -> {
+                        // 复用查询结果进行验证，避免第二次数据库查询
+                        if (!authInfo.getSecret().equals(secret)) {
+                            return Mono.error(new RuntimeException("invalid credentials"));
+                        }
+                        return Mono.just(authInfo);
+                    })
+                    .doOnNext(authInfo -> TraceMdc.withTraceId(traceId, () ->
+                            completeAuthentication(ctx, msg, authInfo, authStart, serial)))
+                    .onErrorResume(error -> {
+                        TraceMdc.withTraceId(traceId, () ->
+                                handleAuthError(ctx, error, authStart, serial));
+                        return Mono.empty();
+                    })
+                    .doFinally(sig -> MDC.remove(TraceMdc.KEY))
+                    .subscribe();
+        } catch (RuntimeException e) {
+            MDC.remove(TraceMdc.KEY);
+            throw e;
+        }
     }
 
     private void completeAuthentication(ChannelHandlerContext ctx, Transmission msg,

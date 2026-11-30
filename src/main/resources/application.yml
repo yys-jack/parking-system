@@ -20,6 +20,8 @@ netty:
     inbound-limiter: 50
 
 logging:
+  pattern:
+    level: "%5p [traceId=%X{traceId:-}]"
   level:
     cn.tnar.parking: DEBUG
     io.netty: INFO
