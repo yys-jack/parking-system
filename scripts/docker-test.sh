@@ -17,7 +17,7 @@ echo "========================================"
 
 # 1. 构建测试镜像
 echo "[1/4] Building test image..."
-docker build -t parking-netty-framework:test .
+docker build -t parking-system:test .
 
 # 2. 启动测试容器
 echo "[2/4] Starting test container..."
@@ -27,7 +27,7 @@ docker run -d \
     -p 8889:8889 \
     -e SERVER_PORT=8080 \
     -e NETTY_TCP_PORT=8889 \
-    parking-netty-framework:test
+    parking-system:test
 
 # 轮询等待应用启动
 echo "Waiting for container to start..."

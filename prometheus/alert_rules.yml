@@ -1,5 +1,5 @@
 groups:
-  - name: parking-netty-alerts
+  - name: parking-system-alerts
     rules:
       - alert: HighConnectionCount
         expr: parking_netty_connection_count > 1000
@@ -47,10 +47,10 @@ groups:
           description: P99 message latency is above 1s (current: {{ $value | humanizeDuration }})
 
       - alert: TargetDown
-        expr: up{job="parking-netty"} == 0
+        expr: up{job="parking-system"} == 0
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: Parking Netty target is down
-          description: The parking-netty target has been down for more than 1 minute
+          summary: Parking System target is down
+          description: The parking-system target has been down for more than 1 minute

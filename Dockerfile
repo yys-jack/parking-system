@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY dragonwell-21/ /opt/jdk/
 
 # 复制应用 JAR
-COPY build/libs/parking-netty-framework-1.0.0.jar /app/app.jar
+COPY build/libs/parking-system-1.0.0.jar /app/app.jar
 
 # 使用 jlink 创建最小 JRE（添加 Spring Boot + Tomcat 需要的模块）
 RUN /opt/jdk/bin/jlink \

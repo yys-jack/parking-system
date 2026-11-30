@@ -7,7 +7,7 @@
 
 ## 执行摘要
 
-本次性能优化针对 Parking Netty Framework 进行了全面分析，识别并修复了 7 个主要性能瓶颈。所有修改均通过单元测试验证。
+本次性能优化针对 Parking System 进行了全面分析，识别并修复了 7 个主要性能瓶颈。所有修改均通过单元测试验证。
 
 ### 优化效果预估
 
@@ -237,7 +237,7 @@ setUp(scenario.inject(rampUsers(1000).during(60s))
 
 ```yaml
 groups:
-  - name: parking-netty
+  - name: parking-system
     rules:
       - alert: HighThreadQueueUsage
         expr: |

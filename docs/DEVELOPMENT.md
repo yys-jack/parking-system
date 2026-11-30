@@ -82,7 +82,7 @@ spring:
 ## 2.2 项目结构
 
 ```
-parking-netty-framework/
+parking-system/
 ├── src/main/java/cn/tnar/parking/
 │   ├── NettyApplication.java          # Spring Boot 入口
 │   ├── config/                        # 配置类
@@ -601,7 +601,7 @@ public class MetricsConfig {
     @Bean
     public MeterRegistryCustomizer<MeterRegistry> metricsCommonTags() {
         return registry -> registry.config()
-            .commonTags("application", "parking-netty");
+            .commonTags("application", "parking-system");
     }
 }
 ```

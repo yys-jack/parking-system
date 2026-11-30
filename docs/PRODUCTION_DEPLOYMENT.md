@@ -184,7 +184,7 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
   file:
-    name: /var/log/parking-netty/app.log
+    name: /var/log/parking-system/app.log
 
 management:
   endpoints:
@@ -276,27 +276,27 @@ auth:
 ./gradlew bootJar
 
 # 启动
-java -jar build/libs/parking-netty-framework.jar \
+java -jar build/libs/parking-system.jar \
   --spring.config.location=file:/etc/parking/application.yml,file:/etc/parking/auth.yml
 ```
 
 ### 6.2 Systemd 服务
 
-创建 `/etc/systemd/system/parking-netty.service`:
+创建 `/etc/systemd/system/parking-system.service`:
 
 ```ini
 [Unit]
-Description=Parking Netty Framework
+Description=Parking System
 After=network.target redis.service mysql.service
 
 [Service]
 Type=simple
 User=parking
-WorkingDirectory=/opt/parking-netty
+WorkingDirectory=/opt/parking-system
 Environment=JAVA_HOME=/usr/lib/jvm/java-21
 Environment=REDIS_HOST=redis.internal
 Environment=REDIS_PASSWORD=your-password
-ExecStart=/usr/lib/jvm/java-21/bin/java -jar parking-netty-framework.jar
+ExecStart=/usr/lib/jvm/java-21/bin/java -jar parking-system.jar
 Restart=on-failure
 
 [Install]
@@ -307,8 +307,8 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl start parking-netty
-sudo systemctl enable parking-netty
+sudo systemctl start parking-system
+sudo systemctl enable parking-system
 ```
 
 ### 6.3 Docker 部署
@@ -316,18 +316,18 @@ sudo systemctl enable parking-netty
 ```bash
 # 构建镜像
 ./gradlew bootJar
-docker build -t parking-netty:latest .
+docker build -t parking-system:latest .
 
 # 启动容器
 docker run -d \
-  --name parking-netty \
+  --name parking-system \
   -p 8080:8080 \
   -p 8889:8889 \
   -e REDIS_HOST=redis \
   -e REDIS_PASSWORD=your-password \
   -e ADMIN_TOKEN=your-admin-token \
   --network your-network \
-  parking-netty:latest
+  parking-system:latest
 ```
 
 ---
@@ -354,7 +354,7 @@ curl http://localhost:8080/actuator/metrics
 ```yaml
 logging:
   file:
-    name: /var/log/parking-netty/app.log
+    name: /var/log/parking-system/app.log
   logback:
     rollingpolicy:
       max-file-size: 10MB
@@ -391,7 +391,7 @@ telnet redis-host 6379
 redis-cli -h redis-host -a your-password ping
 
 # 4. 检查应用日志
-tail -f /var/log/parking-netty/app.log | grep -i redis
+tail -f /var/log/parking-system/app.log | grep -i redis
 ```
 
 **解决方案**:
@@ -416,7 +416,7 @@ telnet mysql-host 3306
 mysql -u parking -p -h mysql-host -e "SHOW GRANTS;"
 
 # 4. 检查应用日志
-tail -f /var/log/parking-netty/app.log | grep -i mysql
+tail -f /var/log/parking-system/app.log | grep -i mysql
 ```
 
 ### 8.3 认证失败
@@ -458,7 +458,7 @@ curl -X POST \
   -v http://localhost:8080/api/auth/refresh
 
 # 2. 检查应用日志
-tail -f /var/log/parking-netty/app.log | grep -i refresh
+tail -f /var/log/parking-system/app.log | grep -i refresh
 ```
 
 ---
@@ -552,7 +552,7 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: 'parking-netty'
+  - job_name: 'parking-system'
     metrics_path: '/actuator/prometheus'
     static_configs:
       - targets: ['your-server:8081']

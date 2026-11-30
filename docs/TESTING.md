@@ -583,10 +583,10 @@ open build/reports/checkstyle/main.html
 
 ```bash
 # 手动检查镜像
-docker images parking-netty-framework
+docker images parking-system
 
 # 手动启动容器
-docker run -d --name test -p 8080:8080 -p 8889:8889 parking-netty-framework:test
+docker run -d --name test -p 8080:8080 -p 8889:8889 parking-system:test
 
 # 查看容器日志
 docker logs test

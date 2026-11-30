@@ -1,4 +1,4 @@
-# Parking Netty Framework
+# Parking System
 
 停车场 Netty 通信框架 - 基于 Netty 的高性能停车场通信中间件
 
@@ -31,7 +31,7 @@
 ## 项目结构
 
 ```
-parking-netty-framework/
+parking-system/
 ├── src/main/java/cn/tnar/parking/
 │   ├── NettyApplication.java          # Spring Boot 应用入口
 │   ├── config/                        # 配置类

@@ -11,7 +11,7 @@
 
 ```
 ┌─────────────────────────────────────────┐
-│         Parking Netty Application       │
+│         Parking System Application       │
 │  ┌─────────┐ ┌──────────┐ ┌──────────┐ │
 │  │ApiServer│ │AuthHandler│ │Dispatcher│ │
 │  │(连接数)  │ │(认证指标)  │ │(业务指标) │ │
@@ -33,7 +33,7 @@
                   ▼
 ┌─────────────────────────────────────────┐
 │             Grafana                      │
-│  仪表板：Parking Netty Dashboard         │
+│  仪表板：Parking System Dashboard         │
 │  面板：7 个（连接/认证/消息/告警）          │
 └─────────────────────────────────────────┘
 ```
@@ -83,7 +83,7 @@ rule_files:
   - "alert_rules.yml"
 
 scrape_configs:
-  - job_name: 'parking-netty'
+  - job_name: 'parking-system'
     metrics_path: '/actuator/prometheus'
     static_configs:
       - targets: ['host.docker.internal:8081']

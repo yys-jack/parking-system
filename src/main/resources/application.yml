@@ -46,7 +46,7 @@ management:
       show-details: when-authorized
   metrics:
     tags:
-      application: parking-netty
+      application: parking-system
     distribution:
       percentiles-histogram:
         parking.netty.auth.duration: true

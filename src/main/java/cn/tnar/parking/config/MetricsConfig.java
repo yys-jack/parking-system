@@ -13,10 +13,10 @@ public class MetricsConfig {
     @Bean
     public MeterRegistryCustomizer<MeterRegistry> metricsCommonTags() {
         return registry -> registry.config()
-            .commonTags("application", "parking-netty");
+            .commonTags("application", "parking-system");
     }
 
     public Map<String, String> commonTags() {
-        return Map.of("application", "parking-netty");
+        return Map.of("application", "parking-system");
     }
 }

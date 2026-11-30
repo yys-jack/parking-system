@@ -131,19 +131,19 @@ RUN /opt/jdk/bin/jlink \
 ./scripts/build-docker.sh
 
 # 方式二：手动构建
-docker build -t parking-netty-framework:test .
+docker build -t parking-system:test .
 ```
 
 ### 3.4 镜像信息
 
 ```bash
-docker images parking-netty-framework
+docker images parking-system
 ```
 
 | 镜像 | 大小 | 说明 |
 |------|------|------|
-| `parking-netty-framework:test` | ~272MB | 重构后应用镜像 |
-| `parking-netty-framework:app` | ~505MB | 重构前应用镜像 |
+| `parking-system:test` | ~272MB | 重构后应用镜像 |
+| `parking-system:app` | ~505MB | 重构前应用镜像 |
 
 ---
 
@@ -409,8 +409,8 @@ netstat -tlnp | grep 8890
 docker compose down
 
 # 删除镜像
-docker rmi parking-netty-framework:app
-docker rmi parking-netty-framework:jdk-21
+docker rmi parking-system:app
+docker rmi parking-system:jdk-21
 
 # 清理网络
 docker network prune
@@ -522,7 +522,7 @@ netty-server-1:
 ```yaml
 netty-server-1:
   volumes:
-    - /var/log/parking-netty/server1:/app/logs
+    - /var/log/parking-system/server1:/app/logs
 ```
 
 ### 9.3 监控
@@ -549,7 +549,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 echo "Building Docker image..."
-docker build -t parking-netty-framework:app .
+docker build -t parking-system:app .
 
 echo "Starting services..."
 docker compose up -d
@@ -587,13 +587,13 @@ set -e
 cd "$(dirname "$0")/.."
 
 echo "Building JDK base image..."
-docker build -f Dockerfile -t parking-netty-framework:jdk-21 .
+docker build -f Dockerfile -t parking-system:jdk-21 .
 
 echo "Building application image..."
-docker build -t parking-netty-framework:app .
+docker build -t parking-system:app .
 
 echo "Build complete!"
-docker images parking-netty-framework
+docker images parking-system
 ```
 
 ---
